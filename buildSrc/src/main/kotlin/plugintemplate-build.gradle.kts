@@ -1,15 +1,20 @@
 import com.diffplug.spotless.LineEnding
-import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.gradle.internal.extensions.stdlib.capitalized
 
 plugins {
+    // `kotlin("jvm")` must be applied before `java-library` (and therefore before
+    // `java.withSourcesJar()`): when the `java` plugin is configured first, the sources JAR
+    // is built from `main/re/...` instead of `re/...`, every file shows up twice in the
+    // `sourcesElements` variant and the resources are dropped.
     kotlin("jvm")
     idea
     jacoco
     `maven-publish`
+    // Library modules of this template are published as plain libraries: no shaded / fat JAR
+    // and no `shadowRuntimeElements` variant. Only the plugin itself is shaded, see
+    // `plugintemplate-plugin.gradle.kts`.
     `java-library`
-    id("com.gradleup.shadow")
     id("com.diffplug.spotless")
 }
 
@@ -20,8 +25,16 @@ group = when {
 }
 version = findProperty("version")!!
 
+// The root project is the plugin, `:modules` is the aggregator holding the plugin code and
+// `:modules:core` is the actual implementation. The aggregator must not reuse the plugin's
+// coordinates, otherwise both projects publish `re.neotamia.plugintemplate:plugin-template`
+// and silently overwrite each other.
 val moduleName = project.path.removePrefix(":modules").replace(":", "-")
-val baseName = if (moduleName == "-" || moduleName.isEmpty()) "PluginTemplate" else "PluginTemplate$moduleName"
+val baseName = when {
+    moduleName == "-" -> "PluginTemplate"
+    moduleName.isEmpty() -> "PluginTemplate-${project.name}"
+    else -> "PluginTemplate$moduleName"
+}
 base {
     archivesName.set(baseName)
 }
@@ -51,10 +64,27 @@ repositories {
     }
 }
 
+// `kotlin.stdlib.default.dependency=false` (see gradle.properties) keeps the Kotlin plugin from
+// adding the stdlib everywhere. A module that ships Kotlin in `main` must declare the stdlib as
+// an `implementation` dependency so it is published in the POM / module metadata as a runtime
+// dependency; a Java-only module, or a module with Kotlin in tests only, must not expose it on
+// the `main` classpath.
+val hasKotlinMainSources = listOf("src/main/kotlin", "src/main/java").any { sourceRoot ->
+    layout.projectDirectory
+        .dir(sourceRoot)
+        .asFileTree
+        .matching { include("**/*.kt") }
+        .files
+        .isNotEmpty()
+}
+
 dependencies {
     val libs = project.extensions.getByType<VersionCatalogsExtension>().named("libs")
 
-    compileOnly(kotlin("stdlib"))
+    if (hasKotlinMainSources) {
+        implementation(kotlin("stdlib"))
+    }
+    // Provided by the server at runtime, never bundled and never relocated.
     compileOnly(libs.findLibrary("papermcApi").get())
 
     testImplementation(kotlin("test"))
@@ -95,35 +125,6 @@ spotless {
         target("*.gradle.kts")
         ktlint()
     }
-}
-
-tasks.withType<ShadowJar> {
-    archiveClassifier.set("")
-}
-
-val copyJars = tasks.register<Copy>("copyJars") {
-    group = "publishing"
-    description = "Copies the built JAR to a local directory."
-    from(tasks.shadowJar)
-    enabled = false
-}
-
-project.afterEvaluate {
-    if (project.extra.has("localJarRepo")) {
-        copyJars.configure {
-            into(rootProject.layout.buildDirectory.dir("repo"))
-            enabled = true
-        }
-    }
-}
-
-tasks.build {
-    dependsOn(tasks.shadowJar)
-    finalizedBy(copyJars)
-}
-
-tasks.named<Jar>("jar") {
-    archiveClassifier.set("stripped")
 }
 
 tasks.withType<Test>().configureEach {

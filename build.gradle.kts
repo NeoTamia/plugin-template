@@ -1,7 +1,7 @@
 import xyz.jpenilla.resourcefactory.bukkit.BukkitPluginYaml
 
 plugins {
-    `plugintemplate-build`
+    `plugintemplate-plugin`
     alias(libs.plugins.paperweight) apply false
     alias(libs.plugins.runPaper)
     alias(libs.plugins.resourceFactoryBukkit) // For plugin.yml generation
