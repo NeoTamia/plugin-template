@@ -99,10 +99,13 @@ spotless {
 // directory is then deleted, `processResources` becomes NO-SOURCE, and the shaded JAR ships without
 // `plugin.yml` while the build still reports success. `checkShadedPluginJar` in
 // `plugintemplate-plugin` catches the symptom, this ordering removes the cause.
-tasks.matching { it.name.startsWith("spotless") || it.name.endsWith("ResourceFactory") }
-    .configureEach {
+// `configureEach` only configures the tasks that exist, lazily: `tasks.matching {}` filters the
+// whole task collection and forces every task of the project to be created just to read its name.
+tasks.configureEach {
+    if (name.startsWith("spotless") || name.endsWith("ResourceFactory")) {
         mustRunAfter(tasks.named("clean"))
     }
+}
 
 // `copyJars` (the artifact the CI uploads from `build/repo`) is owned by `plugintemplate-plugin`:
 // in this template only the shaded plugin JAR is deployed, the library modules are not.

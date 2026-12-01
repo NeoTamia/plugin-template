@@ -14,7 +14,8 @@ import org.gradle.api.tasks.TaskAction
  *
  * Two things go wrong silently otherwise:
  *  - the JAR ships without `plugin.yml` when `clean` ran after the descriptor generation, and a
- *    Paper server then refuses to load it;
+ *    Paper server then refuses to load it, or without the embedded Kotlin runtime, which fails
+ *    on the first Kotlin class instead;
  *  - a dependency added later is embedded without being relocated, which only shows up as a
  *    `NoSuchMethodError` on a server running another plugin with the same library.
  *
@@ -49,9 +50,11 @@ abstract class CheckShadedPluginJarTask : DefaultTask() {
             throw GradleException(
                 buildString {
                     appendLine("The shaded plugin JAR is missing ${missing.joinToString(", ")}.")
-                    appendLine("A Paper server cannot load a plugin without its descriptor. This usually means the")
-                    appendLine("descriptor was generated and then deleted by `clean`: check that the resource-factory")
-                    appendLine("plugin is applied to the project that produces the JAR.")
+                    appendLine("A Paper server needs both the descriptor and the embedded Kotlin runtime, since it")
+                    appendLine("provides neither. A missing descriptor usually means it was generated and then")
+                    appendLine("deleted by `clean`: check that the resource-factory plugin is applied to the project")
+                    appendLine("that produces the JAR. A missing `kotlin/Unit.class` means the stdlib is not embedded:")
+                    appendLine("check that the project applies `plugintemplate-kotlin`.")
                 }
             )
         }

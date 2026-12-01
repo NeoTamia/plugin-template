@@ -15,15 +15,19 @@ All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must 
       `plugintemplate-java` and declares the Kotlin stdlib as `implementation`;
     - `plugintemplate-kotlin-tests` - module whose tests are Kotlin and whose production code is
       Java, enforced by a `checkNoKotlinInMain` task;
-    - `plugintemplate-kotlin` declares the stdlib as `implementation`, so the plugin embeds it and a
-      published module gets it as a runtime dependency. A module whose runtime already provides it
-      can opt out with `-Pplugintemplate.kotlin.stdlib=provided` (`compileOnly` +
-      `testImplementation`, and nothing in the POM). Never use it for the plugin itself or for a
-      standalone module: consumers then fail with
-      `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics`;
     - `plugintemplate-publish` - opt-in Maven publication. Nothing is published by default, and the
       plugin project and the `:modules` aggregator never apply it: their JARs are release artifacts;
     - `plugintemplate-plugin` - the deployed plugin JAR. Applied by the root project only.
+  - **Kotlin stdlib**: `plugintemplate-kotlin` declares the stdlib as `implementation`, so the
+    plugin embeds it and a published module gets it as a runtime dependency. Library modules
+    whose runtime already provides it can opt out with
+    `-Pplugintemplate.kotlin.stdlib=provided` (`compileOnly` + `testImplementation`, and
+    nothing in the POM). It is a build-wide Gradle property: Gradle only reads the root
+    `gradle.properties` (and the one in `GRADLE_USER_HOME`), so a `gradle.properties` placed in
+    a module is ignored and there is no per-module switch. Never use it for a standalone
+    module: consumers then fail with `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics`.
+    `plugintemplate-plugin` rejects the `provided` value, because the deployed plugin must
+    embed its runtime.
   - Kotlin is never autodetected: the language support comes from the plugin a module applies.
     `plugintemplate-java` and `plugintemplate-kotlin-tests` fail `check` when `src/main` contains a
     `.kt` file.
@@ -43,18 +47,23 @@ All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must 
   - A dependency added to a module is embedded by `shadowJar` automatically. Because Shadow's auto
     relocation cannot exclude `kotlin/`, the relocation list stays explicit and the
     `checkShadedPluginJar` task fails `check` when the JAR contains an entry outside the expected
-    packages, or when `plugin.yml` is missing. Add a `relocate(...)` line rather than widening the
-    allow-list.
+    packages, or when `plugin.yml`, `paper-plugin.yml` or the embedded `kotlin/Unit.class` is
+    missing. Add a `relocate(...)` line rather than widening the allow-list.
   - The shaded JAR is never published as a library variant (`addShadowVariantIntoJavaComponent` is
     off), so no consumer gets the bundled dependencies under the plugin's coordinates.
-  - Spotless for code formatting and linting. Spotless and the resource-factory tasks run after
-    `clean` so that `./gradlew spotlessApply clean build` cannot ship a JAR without `plugin.yml`.
+  - Spotless, on Unix line endings, with the steps that are actually configured: Java gets
+    `removeUnusedImports`, then `cleanthat`, `formatAnnotations` and `palantirJavaFormat`;
+    Kotlin and the Gradle scripts (`*.gradle.kts`) get `ktlint`. Spotless and the
+    resource-factory tasks run after `clean` so that `./gradlew spotlessApply clean build` cannot
+    ship a JAR without `plugin.yml`.
   - `.github/**` is not rewritten by the project-setup workflow: comments and docs there say
     `<prefix>-publish` instead of a concrete plugin id, because the file keeps the template name.
 
 ## Development Rules
 1. **Code Style**: 
-   - Strictly follow the styles enforced by Spotless (ktlint for Kotlin, Cleanthat for Java).
+   - Strictly follow the styles enforced by Spotless (`removeUnusedImports`, `cleanthat`,
+     `formatAnnotations` and `palantirJavaFormat` for Java, `ktlint` for Kotlin and
+     `*.gradle.kts`).
    - Always run `./gradlew spotlessApply` after any code modification.
    - Use Unix (LF) line endings.
 2. **Kotlin Best Practices**:

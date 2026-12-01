@@ -304,6 +304,13 @@ its own `plugins {}` block:
 The language support comes from the plugin, never from autodetection: `plugintemplate-java` and
 `plugintemplate-kotlin-tests` fail `check` when `src/main` contains a `.kt` file.
 
+The Kotlin stdlib is declared as `implementation` by `plugintemplate-kotlin`, so it is published
+as a runtime dependency and embedded in the plugin JAR. A library module whose runtime already
+provides it can opt out with `-Pplugintemplate.kotlin.stdlib=provided`, a build-wide Gradle
+property: Gradle only reads the root `gradle.properties`, so a `gradle.properties` placed in a
+module is ignored. `plugintemplate-plugin` rejects `provided`, since the deployed plugin must
+embed its runtime.
+
 #### Local JAR Repository
 
 `copyJars` copies the deployable plugin JAR (the shaded one produced by `shadowJar`, not the thin
@@ -322,7 +329,9 @@ packages (or no `plugin.yml`), so a new dependency cannot be embedded silently:
 relocate("com.example.lib", "re.neotamia.plugintemplate.libs.examplelib")
 ```
 
-`kotlin/`, `kotlinx/` and the Paper API stay unrelocated on purpose (see `AGENTS.md`).
+`kotlin/` and the Paper API stay unrelocated on purpose: nothing on Paper provides the stdlib, and
+relocating `kotlin.*` breaks `@Metadata` and the reflection used by compiler-generated code
+(see `AGENTS.md`).
 
 ### Publishing
 

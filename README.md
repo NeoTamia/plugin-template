@@ -146,7 +146,10 @@ Paper provides none. A module whose runtime already provides it can opt out with
 ```
 
 The stdlib then becomes `compileOnly` + `testImplementation` and disappears from the published POM.
-Do not use it for the plugin or for a standalone module: consumers then fail with
+The property applies to the whole build: Gradle only reads the root `gradle.properties` (and the
+one in `GRADLE_USER_HOME`), so a `gradle.properties` placed inside a module is ignored and there is
+no per-module switch. Do not use it for the plugin (the deployed plugin must embed its runtime, and
+`plugintemplate-plugin` rejects `provided`) or for a standalone module: consumers then fail with
 `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics` unless they add the stdlib themselves.
 
 ### Relocation

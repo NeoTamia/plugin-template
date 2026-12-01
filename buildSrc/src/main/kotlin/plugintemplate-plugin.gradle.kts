@@ -5,6 +5,22 @@ plugins {
     id("com.gradleup.shadow")
 }
 
+// A Paper plugin ships its own Kotlin runtime: no server provides `kotlin/`, so the shaded JAR
+// must embed it. `-Pplugintemplate.kotlin.stdlib=provided` would produce a plugin that deploys
+// fine and then dies with `NoClassDefFoundError` on the first Kotlin class it touches, so the
+// build refuses that value instead of shipping a JAR that cannot load. The property is
+// build-wide (Gradle only reads the root `gradle.properties`), so checking it here covers the
+// whole build.
+if (providers.gradleProperty(KOTLIN_STDLIB_PROPERTY).orNull == "provided") {
+    throw GradleException(
+        "-P$KOTLIN_STDLIB_PROPERTY=provided is not supported by this template: a Paper plugin "
+            + "must embed the Kotlin stdlib, because nothing on the server provides it, and a "
+            + "plugin without it dies with NoClassDefFoundError on the first Kotlin class it "
+            + "touches. Remove the property, or write the plugin in pure Java with "
+            + "`plugintemplate-java` only."
+    )
+}
+
 // A Paper plugin is deployed as a single JAR, so Shadow belongs here and only here: the shaded JAR
 // *is* the artifact that ends up in `plugins/`. Library modules use `plugintemplate-java` /
 // `plugintemplate-kotlin` and are published unshaded.
@@ -79,7 +95,9 @@ project.afterEvaluate {
 // dependency embedded without relocation. Wired into `check`, so `build` covers it.
 val checkShadedPluginJar = tasks.register<CheckShadedPluginJarTask>("checkShadedPluginJar") {
     jarFile.set(tasks.shadowJar.flatMap { it.archiveFile })
-    requiredEntries.set(listOf("plugin.yml"))
+    // The descriptor, the `paper-plugin.yml` variant, and proof that the Kotlin runtime is
+    // embedded: without it the plugin loads and then fails on its first Kotlin class.
+    requiredEntries.set(listOf("plugin.yml", "paper-plugin.yml", "kotlin/Unit.class"))
     allowedEntryPatterns.set(
         listOf(
             // The plugin and everything relocated into it. Derived from the template package, which
