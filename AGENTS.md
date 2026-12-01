@@ -7,22 +7,40 @@ All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must 
 - **Project Structure**: 
   - Modules are located in the `modules/` directory.
   - Core logic resides in `modules/core`.
-  - Build logic and common configurations are in `buildSrc`:
-    - `plugintemplate-build` is the library convention, applied by `modules` and `modules/core`;
-    - `plugintemplate-plugin` adds Shadow on top of it and is applied by the root project only.
+  - Build logic lives in `buildSrc` as one convention plugin per concern, chosen by each project in
+    its `plugins {}` block:
+    - `plugintemplate-java` - plain Java module (shared base: coordinates, repositories, Paper API,
+      test setup, `spotless`);
+    - `plugintemplate-kotlin` - module with production Kotlin. Applies `kotlin("jvm")` *before*
+      `plugintemplate-java` and declares the Kotlin stdlib as `implementation`;
+    - `plugintemplate-kotlin-tests` - module whose tests are Kotlin and whose production code is
+      Java, enforced by a `checkNoKotlinInMain` task;
+    - `plugintemplate-publish` - opt-in Maven publication. Nothing is published by default, and the
+      plugin project and the `:modules` aggregator never apply it: their JARs are release artifacts;
+    - `plugintemplate-plugin` - the deployed plugin JAR. Applied by the root project only.
+  - Kotlin is never autodetected: the language support comes from the plugin a module applies.
+    `plugintemplate-java` and `plugintemplate-kotlin-tests` fail `check` when `src/main` contains a
+    `.kt` file.
 - **Tooling**:
   - Uses Gradle toolchains for JDK 21.
   - Shadow plugin for the plugin JAR. The shaded JAR is *the* deployed artifact: it replaces the
     plain name, `build` depends on `shadowJar`, `copyJars` copies it to `build/repo` for the CI and
-    the thin JAR is kept as a `-stripped` classifier. Everything shaded in is relocated under
-    `re.neotamia.plugintemplate.libs.*` and service files are merged. Not relocated: the Paper API
-    (`compileOnly`, provided by the server) and the Kotlin stdlib, which is embedded because Paper
-    provides none and Bukkit isolates each plugin in its own class loader.
-  - The shaded JAR is not published as a library variant, so no consumer gets the bundled
-    dependencies under the plugin's coordinates. The `plugintemplate-build` modules are published
-    as plain libraries (no shaded JAR, no `shadowRuntimeElements` variant) and declare the Kotlin
-    stdlib as `implementation` when they ship Kotlin in `main`.
-  - Spotless for code formatting and linting.
+    the thin JAR is kept as a `-stripped` classifier.
+  - Relocation is **not** total. Relocated into `re.neotamia.plugintemplate.libs.*`:
+    `re.neotamia.config`, `re.neotamia.nightconfig` and `org.snakeyaml`, with service files merged.
+    Deliberately left unrelocated: the Paper API (`compileOnly`, provided by the server), the Kotlin
+    stdlib (Paper provides none, so it is embedded, and Bukkit isolates each plugin in its own class
+    loader) and `kotlinx.*`. `org.jetbrains.annotations` and `org.intellij.lang.annotations` are
+    dropped: they are compile-time only.
+  - A dependency added to a module is embedded by `shadowJar` automatically. Because Shadow's auto
+    relocation cannot exclude `kotlin/`, the relocation list stays explicit and the
+    `checkShadedPluginJar` task fails `check` when the JAR contains an entry outside the expected
+    packages, or when `plugin.yml` is missing. Add a `relocate(...)` line rather than widening the
+    allow-list.
+  - The shaded JAR is never published as a library variant (`addShadowVariantIntoJavaComponent` is
+    off), so no consumer gets the bundled dependencies under the plugin's coordinates.
+  - Spotless for code formatting and linting. Spotless and the resource-factory tasks run after
+    `clean` so that `./gradlew spotlessApply clean build` cannot ship a JAR without `plugin.yml`.
 
 ## Development Rules
 1. **Code Style**: 

@@ -288,32 +288,64 @@ If you want to build the project, clone the **main** or **dev** branch
 
 The artifacts will be available in the `build/libs` and `modules/*/build/libs` directories.
 
+#### Convention Plugins
+
+Build logic lives in `buildSrc` and is split per concern. Each project picks the plugins it needs in
+its own `plugins {}` block:
+
+| Plugin | Use it for |
+| --- | --- |
+| `plugintemplate-java` | A plain Java module. Also the shared base: coordinates, repositories, Paper API, test setup, `spotless`. |
+| `plugintemplate-kotlin` | A module with production Kotlin. Applies `kotlin("jvm")` before `plugintemplate-java` and declares the Kotlin stdlib as `implementation`. |
+| `plugintemplate-kotlin-tests` | A module whose tests are Kotlin and whose production code is Java. |
+| `plugintemplate-publish` | An opt-in Maven publication for that module. |
+| `plugintemplate-plugin` | The deployed plugin JAR (Shadow, relocation, `build/repo`). Root project only. |
+
+The language support comes from the plugin, never from autodetection: `plugintemplate-java` and
+`plugintemplate-kotlin-tests` fail `check` when `src/main` contains a `.kt` file.
+
 #### Local JAR Repository
 
-The project allows modules to opt-in to copying their built JARs to a common local repository (at the root `build/repo` directory).
-This is useful for testing modules in other projects locally or to export built artifacts without publishing them to a remote repository.
+`copyJars` copies the deployable plugin JAR (the shaded one produced by `shadowJar`, not the thin
+`-stripped` one) into the root `build/repo` directory, which is what the CI uploads. It is enabled
+for the root project only, since the library modules are not deployed on their own.
 
-To enable this for a module, add the following to its `build.gradle.kts`:
+#### Relocation
+
+`shadowJar` embeds every `implementation` dependency of the plugin. Each one must be relocated,
+otherwise two plugins shipping different versions of the same library clash on the server. The
+relocation list is explicit in `buildSrc/src/main/kotlin/plugintemplate-plugin.gradle.kts`, and the
+`checkShadedPluginJar` task fails the build when the JAR contains an entry outside the expected
+packages (or no `plugin.yml`), so a new dependency cannot be embedded silently:
 
 ```kotlin
-extra["localJarRepo"] = true
+relocate("com.example.lib", "re.neotamia.plugintemplate.libs.examplelib")
 ```
 
-When enabled, running `./gradlew build` will automatically copy the module's JAR to the root `build/repo` directory.
+`kotlin/`, `kotlinx/` and the Paper API stay unrelocated on purpose (see `AGENTS.md`).
 
 ### Publishing
 
-The project supports publishing to a Maven repository. To enable publishing for a module, add the following to its `build.gradle.kts`:
+Publishing is opt-in and nothing is published by default. Without an opt-in, `./gradlew publish`
+would succeed while publishing nothing, so the build fails instead. To make a module publishable,
+apply `plugintemplate-publish` next to its language convention:
 
 ```kotlin
-extra["publish"] = true
+plugins {
+    id("plugintemplate-kotlin")   // or id("plugintemplate-java")
+    id("plugintemplate-publish")
+}
 ```
 
-When enabled, you can run the `publish` task:
+The plugin project and the `:modules` aggregator never apply it: the plugin JAR is a release
+artifact (published through `build/repo`), not a Maven artifact, and `:modules` is an empty JAR.
 
 ```bash
 ./gradlew publish -Drepository.name=snapshots
 ```
+
+Running a publish task while no module applies `plugintemplate-publish` fails with a message that
+explains the opt-in above. `./gradlew build` is never affected.
 
 #### Publishing Configuration
 

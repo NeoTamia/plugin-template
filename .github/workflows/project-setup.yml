@@ -21,7 +21,7 @@ jobs:
       - name: Check if already initialized
         id: check
         run: |
-          if grep -q "re.neotamia.plugintemplate" buildSrc/src/main/kotlin/plugintemplate-build.gradle.kts; then
+          if grep -q "re.neotamia.plugintemplate" buildSrc/src/main/kotlin/plugintemplate-java.gradle.kts; then
             echo "initialized=false" >> $GITHUB_OUTPUT
           else
             echo "initialized=true" >> $GITHUB_OUTPUT
@@ -53,13 +53,16 @@ jobs:
                   sed -i "s/PluginTemplate/$PASCAL_NAME/g" "$f"
                   sed -i "s/pluginTemplate/$CAMEL_NAME/g" "$f"
                   sed -i "s/Plugin Template/$REPO_NAME/g" "$f"
-                  sed -i "s/plugintemplate-build/$LOW_NAME-build/g" "$f"
+                  # Every convention plugin shares the `plugintemplate-` prefix (`-java`,
+                  # `-kotlin`, `-kotlin-tests`, `-publish`, `-plugin`), so one substitution
+                  # covers all of them.
+                  sed -i "s/plugintemplate-/$LOW_NAME-/g" "$f"
               fi
           done < files.txt
           rm files.txt
           
           # 2. Replace Owner only in specific files to avoid breaking external actions
-          files_to_replace_owner="README.md CONTRIBUTING.md buildSrc/src/main/kotlin/plugintemplate-build.gradle.kts settings.gradle.kts"
+          files_to_replace_owner="README.md CONTRIBUTING.md settings.gradle.kts buildSrc/src/main/kotlin/*.gradle.kts"
           for f in $files_to_replace_owner; do
               if [ -f "$f" ]; then
                   sed -i "s/NeoTamia/$REPO_OWNER/g" "$f"
@@ -79,8 +82,10 @@ jobs:
               rmdir "$(dirname "$dir")" 2>/dev/null || true
           done
           
-          # 5. Rename plugintemplate-build.gradle.kts
-          mv buildSrc/src/main/kotlin/plugintemplate-build.gradle.kts "buildSrc/src/main/kotlin/$LOW_NAME-build.gradle.kts"
+          # 5. Rename every convention plugin file
+          for f in buildSrc/src/main/kotlin/plugintemplate-*.gradle.kts; do
+              mv "$f" "buildSrc/src/main/kotlin/$LOW_NAME-$(basename "$f" | sed 's/^plugintemplate-//')"
+          done
 
       - name: Commit changes
         if: steps.check.outputs.initialized == 'false'
