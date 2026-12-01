@@ -15,6 +15,12 @@ All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must 
       `plugintemplate-java` and declares the Kotlin stdlib as `implementation`;
     - `plugintemplate-kotlin-tests` - module whose tests are Kotlin and whose production code is
       Java, enforced by a `checkNoKotlinInMain` task;
+    - `plugintemplate-kotlin` declares the stdlib as `implementation`, so the plugin embeds it and a
+      published module gets it as a runtime dependency. A module whose runtime already provides it
+      can opt out with `-Pplugintemplate.kotlin.stdlib=provided` (`compileOnly` +
+      `testImplementation`, and nothing in the POM). Never use it for the plugin itself or for a
+      standalone module: consumers then fail with
+      `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics`;
     - `plugintemplate-publish` - opt-in Maven publication. Nothing is published by default, and the
       plugin project and the `:modules` aggregator never apply it: their JARs are release artifacts;
     - `plugintemplate-plugin` - the deployed plugin JAR. Applied by the root project only.
@@ -28,10 +34,12 @@ All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must 
     the thin JAR is kept as a `-stripped` classifier.
   - Relocation is **not** total. Relocated into `re.neotamia.plugintemplate.libs.*`:
     `re.neotamia.config`, `re.neotamia.nightconfig` and `org.snakeyaml`, with service files merged.
-    Deliberately left unrelocated: the Paper API (`compileOnly`, provided by the server), the Kotlin
-    stdlib (Paper provides none, so it is embedded, and Bukkit isolates each plugin in its own class
-    loader) and `kotlinx.*`. `org.jetbrains.annotations` and `org.intellij.lang.annotations` are
-    dropped: they are compile-time only.
+    Deliberately left unrelocated: the Paper API (`compileOnly`, provided by the server) and the
+    Kotlin stdlib (Paper provides none, so it is embedded, and relocating `kotlin.*` breaks
+    `@Metadata` and reflection). Relocation is mandatory, not cosmetic: a Bukkit `plugin.yml` load
+    resolves plugin classes through a shared lookup, so two plugins embedding different versions of
+    one library collide; only a `paper-plugin.yml` load isolates each plugin. `org.jetbrains.annotations`
+    and `org.intellij.lang.annotations` are dropped, they are compile-time only.
   - A dependency added to a module is embedded by `shadowJar` automatically. Because Shadow's auto
     relocation cannot exclude `kotlin/`, the relocation list stays explicit and the
     `checkShadedPluginJar` task fails `check` when the JAR contains an entry outside the expected
@@ -41,6 +49,8 @@ All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must 
     off), so no consumer gets the bundled dependencies under the plugin's coordinates.
   - Spotless for code formatting and linting. Spotless and the resource-factory tasks run after
     `clean` so that `./gradlew spotlessApply clean build` cannot ship a JAR without `plugin.yml`.
+  - `.github/**` is not rewritten by the project-setup workflow: comments and docs there say
+    `<prefix>-publish` instead of a concrete plugin id, because the file keeps the template name.
 
 ## Development Rules
 1. **Code Style**: 

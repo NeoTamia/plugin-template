@@ -13,24 +13,17 @@ plugins {
     id("com.diffplug.spotless")
 }
 
-val baseGroup = "re.neotamia.plugintemplate"
 group = when {
-    project.path.startsWith(":modules:core") -> "$baseGroup.core"
-    else -> baseGroup
+    project.path.startsWith(":modules:core") -> "$TEMPLATE_GROUP.core"
+    else -> TEMPLATE_GROUP
 }
 version = findProperty("version")!!
 
 // The root project is the plugin, `:modules` is the aggregator holding the plugin code and
-// `:modules:core` is the actual implementation. The aggregator must not reuse the plugin's
-// coordinates, otherwise both projects produce `PluginTemplate-<version>.jar`.
-val moduleName = project.path.removePrefix(":modules").replace(":", "-")
-val baseName = when {
-    moduleName == "-" -> "PluginTemplate"
-    moduleName.isEmpty() -> "PluginTemplate-${project.name}"
-    else -> "PluginTemplate$moduleName"
-}
+// `:modules:core` is the actual implementation. `moduleBaseName` gives the aggregator its own name
+// (`<template>-modules`), otherwise both projects would produce `<template>-<version>.jar`.
 base {
-    archivesName.set(baseName)
+    archivesName.set(moduleBaseName(TEMPLATE_NAME, project.path, project.name))
 }
 
 repositories {

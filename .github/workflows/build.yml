@@ -42,10 +42,12 @@ jobs:
     uses: NeoTamia/actions/.github/workflows/jvm-build-and-publish.yml@main
     with:
       # Maven publication is disabled on purpose: nothing is published until a module opts in by
-      # applying the `plugintemplate-publish` plugin (the plugin JAR itself is a release artifact
-      # uploaded from `build/repo`, not a Maven artifact). Once a module applies it, pass
-      # `publish: true` here (for example `publish: ${{ startsWith(github.ref, 'refs/tags/v') }}` to
-      # publish on tags only).
+      # applying the `<prefix>-publish` plugin (the plugin JAR itself is a release artifact uploaded
+      # from `build/repo`, not a Maven artifact). `<prefix>` is renamed by the setup workflow, this
+      # file is not. Once a module applies it, pass `publish: true` here (for example
+      # `publish: ${{ startsWith(github.ref, 'refs/tags/v') }}` to publish on tags only) and
+      # re-enable `release` below, which only selects the target repository of that same publish
+      # step (`-Drepository.name=releases` instead of `snapshots`).
       publish: false
-      release: ${{ startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release == 'true' }}
+      # release: ${{ startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release == 'true' }}
     secrets: inherit

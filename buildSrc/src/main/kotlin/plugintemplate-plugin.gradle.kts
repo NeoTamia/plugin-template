@@ -15,23 +15,33 @@ tasks.withType<ShadowJar> {
     // have to be merged and rewritten when the packages below are relocated.
     mergeServiceFiles()
 
-    // Everything embedded is relocated into the plugin's own namespace so two plugins shipping
-    // different versions of the same library cannot collide. Not relocated on purpose:
+    // Everything embedded is relocated into the plugin's own namespace. This is mandatory, not
+    // cosmetic: with a Bukkit `plugin.yml` load the server resolves plugin classes through a shared
+    // lookup, so two plugins embedding different versions of one library collide. Not relocated on
+    // purpose:
     //  - the Paper API: it is `compileOnly`, provided by the server;
-    //  - the Kotlin stdlib: Bukkit gives every plugin its own class loader, so an unrelocated copy
-    //    cannot clash with another plugin, while relocating `kotlin.*` breaks `@Metadata` and the
-    //    reflection used by compiler-generated code.
+    //  - the Kotlin stdlib: nothing on Paper provides it, so it is embedded, and relocating
+    //    `kotlin.*` breaks `@Metadata` and the reflection used by compiler-generated code. Only a
+    //    `paper-plugin.yml` load (isolated class loader per plugin) would make an unrelocated copy
+    //    safe.
     // Shadow's auto relocation cannot express that exclusion (it relocates every package it finds,
     // `kotlin/` included), so the list stays explicit and `checkShadedPluginJar` below makes the
     // build fail when a new dependency is embedded without an entry here.
-    relocate("re.neotamia.config", "re.neotamia.plugintemplate.libs.ntconfig")
-    relocate("re.neotamia.nightconfig", "re.neotamia.plugintemplate.libs.nightconfig")
-    relocate("org.snakeyaml", "re.neotamia.plugintemplate.libs.snakeyaml")
+    // Targets are derived from `TEMPLATE_GROUP` (the plugin's own package), which is exactly the
+    // one string the project-setup workflow renames: a generated project relocates into its own
+    // namespace without touching this list. The sources are dependency packages and must never be
+    // renamed by the setup.
+    relocate("re.neotamia.config", "$TEMPLATE_GROUP.libs.ntconfig")
+    relocate("re.neotamia.nightconfig", "$TEMPLATE_GROUP.libs.nightconfig")
+    relocate("org.snakeyaml", "$TEMPLATE_GROUP.libs.snakeyaml")
 
     // Annotations are compile-time only (CLASS retention), so they are dropped instead of being
     // relocated: they would otherwise add two more packages that nothing reads at runtime.
     exclude("org/jetbrains/annotations/**")
     exclude("org/intellij/lang/annotations/**")
+    // Build metadata of the embedded jars: noise in a plugin, and it would widen the allow-list.
+    exclude("META-INF/maven/**")
+    exclude(".gitkeep")
 }
 
 // The thin JAR is only kept around for debugging; the shaded one takes the plain name.
@@ -72,18 +82,20 @@ val checkShadedPluginJar = tasks.register<CheckShadedPluginJarTask>("checkShaded
     requiredEntries.set(listOf("plugin.yml"))
     allowedEntryPatterns.set(
         listOf(
-            // The plugin and everything relocated into it.
-            "re/neotamia/plugintemplate/**",
-            // Embedded as-is: provided by nobody on Paper, harmless thanks to Bukkit's per-plugin
-            // class loader.
+            // The plugin and everything relocated into it. Derived from the template package, which
+            // is the string the project-setup workflow renames, so a generated project keeps
+            // matching its own classes.
+            "${TEMPLATE_GROUP.replace('.', '/')}/**",
+            // Embedded as-is: nothing on Paper provides it, and it must stay usable as `kotlin.*`.
             "kotlin/**",
-            "kotlinx/**",
-            // Build metadata (manifest, Kotlin module files, service files, ...).
-            "META-INF/**",
+            // Build metadata, restricted to what is actually expected.
+            "META-INF/MANIFEST.MF",
+            "META-INF/services/**",
+            "META-INF/*.kotlin_module",
+            "META-INF/LICENSE*",
+            "META-INF/NOTICE*",
             "plugin.yml",
-            "paper-plugin.yml",
-            // Placeholder coming from `src/main/resources/.gitkeep`.
-            ".gitkeep"
+            "paper-plugin.yml"
         )
     )
 }

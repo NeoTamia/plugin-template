@@ -10,8 +10,11 @@ plugins {
     `maven-publish`
 }
 
-// Configure once the Java plugin is there, so that applying this plugin before `plugintemplate-java`
-// (or `plugintemplate-kotlin`) cannot capture an incomplete component.
+// `components["java"]` only exists once the Java plugin is applied, so the publication is created
+// from that callback. The coordinates are *not* read from `base.archivesName`: the Java convention
+// sets the archive name in its own body, which runs after this callback when `-publish` is listed
+// before `-java`/`-kotlin` in the `plugins {}` block, which used to publish the project under its
+// bare project name (`core`). `mavenArtifactId` always derives the same name from the project path.
 plugins.withId("java") {
     publishing {
         repositories {
@@ -29,25 +32,21 @@ plugins.withId("java") {
 
         publications {
             create<MavenPublication>("mavenJava") {
-                // `base` is not applied by `maven-publish`, hence the explicit lookup. The archive
-                // name keeps the template's casing, the artifact coordinate is kebab-case.
-                artifactId = extensions.getByType<BasePluginExtension>().archivesName.get()
-                    .replace(Regex("(?<=[a-z])(?=[A-Z])"), "-")
-                    .lowercase()
+                artifactId = mavenArtifactId(TEMPLATE_NAME, project.path, project.name)
                 pom {
-                    name = "PluginTemplate ${project.name}"
-                    description = "plugin-template, ${project.name} module."
-                    url = "https://github.com/NeoTamia/plugin-template"
+                    name = "$TEMPLATE_DISPLAY_NAME ${project.name}"
+                    description = "$TEMPLATE_TITLE, ${project.name} module."
+                    url = "https://github.com/$TEMPLATE_REPO"
                     developers {
                         developer {
-                            id = "NeoTamia"
-                            url = "https://github.com/NeoTamia"
+                            id = TEMPLATE_OWNER
+                            url = "https://github.com/$TEMPLATE_OWNER"
                         }
                     }
                     scm {
-                        connection = "scm:git:https://github.com/NeoTamia/plugin-template.git"
-                        developerConnection = "scm:git:ssh://git@github.com:NeoTamia/plugin-template.git"
-                        url = "https://github.com/NeoTamia/plugin-template"
+                        connection = "scm:git:https://github.com/$TEMPLATE_REPO.git"
+                        developerConnection = "scm:git:ssh://git@github.com:$TEMPLATE_REPO.git"
+                        url = "https://github.com/$TEMPLATE_REPO"
                     }
                 }
                 // javadoc & sources jars already added with `components["java"]`
