@@ -12,8 +12,9 @@ extra["localJarRepo"] = true
 
 // Publishing is opt-in: a module becomes publishable by applying `plugintemplate-publish`. The
 // plugin project and the `:modules` aggregator never do: their JARs are release artifacts, not Maven
-// artifacts. Without an opt-in Gradle would run `publish` while publishing nothing, and the CI would
-// report a successful release that never happened. Fail loudly instead.
+// artifacts. With no opt-in there is no `publish` task to run, so Gradle fails on its own with
+// "Task 'publish' not found"; this guard is not what makes the build fail, it is what makes it fail
+// legibly, explaining the convention instead of leaving a missing-task error in the CI log.
 //
 // This only triggers on publish tasks, so `./gradlew build` is never affected.
 

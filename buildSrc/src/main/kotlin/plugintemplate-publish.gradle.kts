@@ -2,8 +2,9 @@ import org.gradle.internal.extensions.stdlib.capitalized
 
 plugins {
     // Publishing is opt-in: a module gets a publication only when it applies this plugin. Projects
-    // that are not meant to be distributed never publish anything by accident, and `publish` fails
-    // loudly instead of succeeding without publishing, see the check in the root build script.
+    // that are not meant to be distributed never publish anything by accident; and with no opt-in
+    // there is no `publish` task at all, so Gradle fails on its own, see the guard in the root build
+    // script which only makes that failure legible.
     //
     // The plugin project itself does not apply this: its JAR is a release artifact, not a Maven
     // artifact. Neither does the `:modules` aggregator, which is an empty JAR.
