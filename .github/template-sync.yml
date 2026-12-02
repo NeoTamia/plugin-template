@@ -1,0 +1,72 @@
+# Copied into generated plugin repos. They pull this template with GITHUB_TOKEN and open a PR on
+# themselves.
+#
+# The same file plays two roles, and they are not equivalent:
+#
+#  - as a *source* config (this template -> a generated plugin), `sync.mjs` reads everything here:
+#    `sync.test.mjs` builds its fixtures with `put(destConfig).replace(...)` but the strategy comes
+#    from `loadConfig(sourceRoot)`;
+#  - as a *dest* config (kotlin-template -> this template), only `source`, `source_ref` and
+#    `prefer_branch` are read, by `resolveParent`. Everything else here is not used for the files
+#    that come from the parent: exclusions, path mappings and substitution all come from the
+#    *parent's* config, which is shared with the parent's other children.
+#
+# That is why the parent-side filtering of this repository lives in
+# `scripts/sync-from-kotlin-template.sh` and not below: excluding `*-kotlin-provided.gradle.kts` or
+# `CheckNoKotlinRuntimeTask.kt` here would have no effect, and excluding them in kotlin-template's
+# config would also starve its generated libraries.
+
+source:
+source_ref:
+prefer_branch: dev
+
+identity:
+  extra:
+    re.neotamia.plugintemplate: re.{owner_slug}.{slug}
+    # The conventions were split per concern: the sync maps the deleted `plugintemplate-build.gradle.kts`
+    # to the name a generated repo already has, so the old file is removed there too.
+    plugintemplate-build: "{slug}-build"
+    plugintemplate-kotlin-tests: "{slug}-kotlin-tests"
+    plugintemplate-publish: "{slug}-publish"
+    plugintemplate-plugin: "{slug}-plugin"
+    plugintemplate-kotlin: "{slug}-kotlin"
+    plugintemplate-java: "{slug}-java"
+  owner_files:
+    - README.md
+    - CONTRIBUTING.md
+    - settings.gradle.kts
+    - buildSrc/src/main/kotlin/*.gradle.kts
+    - buildSrc/src/main/kotlin/*.kt
+
+overwrite:
+
+merge_toml:
+  - gradle/libs.versions.toml
+
+three_way:
+  - .editorconfig
+  - .github/renovate.json5
+  - .github/ISSUE_TEMPLATE/**
+  - .github/PULL_REQUEST_TEMPLATE.md
+  - gradle/wrapper/**
+  - gradle/gradle-daemon-jvm.properties
+  - build.gradle.kts
+  - buildSrc/build.gradle.kts
+  - buildSrc/src/main/kotlin/*.kt
+  - buildSrc/src/main/kotlin/*.gradle.kts
+  - buildSrc/settings.gradle.kts
+  - settings.gradle.kts
+  - gradle.properties
+  - CODE_OF_CONDUCT.md
+  - CONTRIBUTING.md
+  - AGENTS.md
+
+exclude:
+  - .github/workflows/**
+  - .github/template-sync.yml
+  - .github/template-sync-state.json
+  - modules/**
+  - README.md
+  # Maintenance script for this template only: it is not part of a generated plugin, and the files it
+  # restores are this repository's, not theirs.
+  - scripts/**
