@@ -7,15 +7,58 @@ All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must 
 - **Project Structure**: 
   - Modules are located in the `modules/` directory.
   - Core logic resides in `modules/core`.
-  - Build logic and common configurations are in `buildSrc` (using the `plugintemplate-build` convention plugin).
+  - Build logic lives in `buildSrc` as one convention plugin per concern, chosen by each project in
+    its `plugins {}` block:
+    - `plugintemplate-java` - plain Java module (shared base: coordinates, repositories, Paper API,
+      test setup, `spotless`);
+    - `plugintemplate-kotlin` - module with production Kotlin. Applies `kotlin("jvm")` *before*
+      `plugintemplate-java` and declares the Kotlin stdlib as `implementation`;
+    - `plugintemplate-kotlin-tests` - module whose tests are Kotlin and whose production code is
+      Java, enforced by a `checkNoKotlinInMain` task;
+    - `plugintemplate-publish` - opt-in Maven publication. Nothing is published by default, and the
+      plugin project and the `:modules` aggregator never apply it: their JARs are release artifacts;
+    - `plugintemplate-plugin` - the deployed plugin JAR. Applied by the root project only.
+  - **Kotlin stdlib**: `plugintemplate-kotlin` declares the stdlib as `implementation`, so the
+    plugin embeds it and a published module gets it as a runtime dependency. There is no opt-out:
+    every module ends up inside the shaded JAR and Paper provides no Kotlin runtime, so
+    `checkShadedPluginJar` requires `kotlin/Unit.class` in that JAR. Without it the plugin dies
+    with `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics` on its first Kotlin class.
+  - Kotlin is never autodetected: the language support comes from the plugin a module applies.
+    `plugintemplate-java` and `plugintemplate-kotlin-tests` fail `check` when `src/main` contains a
+    `.kt` file.
 - **Tooling**:
   - Uses Gradle toolchains for JDK 21.
-  - Shadow plugin for fat JAR creation.
-  - Spotless for code formatting and linting.
+  - Shadow plugin for the plugin JAR. The shaded JAR is *the* deployed artifact: it replaces the
+    plain name, `build` depends on `shadowJar`, `copyJars` copies it to `build/repo` for the CI and
+    the thin JAR is kept as a `-stripped` classifier.
+  - Relocation is **not** total. Relocated into `re.neotamia.plugintemplate.libs.*`:
+    `re.neotamia.config`, `re.neotamia.nightconfig` and `org.snakeyaml`, with service files merged.
+    Deliberately left unrelocated: the Paper API (`compileOnly`, provided by the server) and the
+    Kotlin stdlib (Paper provides none, so it is embedded, and relocating `kotlin.*` breaks
+    `@Metadata` and reflection). Relocation is mandatory, not cosmetic: a Bukkit `plugin.yml` load
+    resolves plugin classes through a shared lookup, so two plugins embedding different versions of
+    one library collide; only a `paper-plugin.yml` load isolates each plugin. `org.jetbrains.annotations`
+    and `org.intellij.lang.annotations` are dropped, they are compile-time only.
+  - A dependency added to a module is embedded by `shadowJar` automatically. Because Shadow's auto
+    relocation cannot exclude `kotlin/`, the relocation list stays explicit and the
+    `checkShadedPluginJar` task fails `check` when the JAR contains an entry outside the expected
+    packages, or when `plugin.yml`, `paper-plugin.yml` or the embedded `kotlin/Unit.class` is
+    missing. Add a `relocate(...)` line rather than widening the allow-list.
+  - The shaded JAR is never published as a library variant (`addShadowVariantIntoJavaComponent` is
+    off), so no consumer gets the bundled dependencies under the plugin's coordinates.
+  - Spotless, on Unix line endings, with the steps that are actually configured: Java gets
+    `removeUnusedImports`, then `cleanthat`, `formatAnnotations` and `palantirJavaFormat`;
+    Kotlin and the Gradle scripts (`*.gradle.kts`) get `ktlint`. Spotless and the
+    resource-factory tasks run after `clean` so that `./gradlew spotlessApply clean build` cannot
+    ship a JAR without `plugin.yml`.
+  - `.github/**` is not rewritten by the project-setup workflow: comments and docs there say
+    `<prefix>-publish` instead of a concrete plugin id, because the file keeps the template name.
 
 ## Development Rules
 1. **Code Style**: 
-   - Strictly follow the styles enforced by Spotless (ktlint for Kotlin, Cleanthat for Java).
+   - Strictly follow the styles enforced by Spotless (`removeUnusedImports`, `cleanthat`,
+     `formatAnnotations` and `palantirJavaFormat` for Java, `ktlint` for Kotlin and
+     `*.gradle.kts`).
    - Always run `./gradlew spotlessApply` after any code modification.
    - Use Unix (LF) line endings.
 2. **Kotlin Best Practices**:
