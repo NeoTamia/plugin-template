@@ -56,6 +56,12 @@ dependencies {
 
     // Provided by the server at runtime, never bundled and never relocated.
     compileOnly(libs.findLibrary("papermcApi").get())
+
+    // Same JUnit setup as the Java convention of the other templates: a Java module has to be able
+    // to declare a `@Test` without adding a test framework of its own.
+    testImplementation(platform("org.junit:junit-bom:5.14.5"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 java {
