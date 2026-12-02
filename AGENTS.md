@@ -19,15 +19,10 @@ All AI agents (Claude, Gemini, Codex, Junie, etc.) working on this project must 
       plugin project and the `:modules` aggregator never apply it: their JARs are release artifacts;
     - `plugintemplate-plugin` - the deployed plugin JAR. Applied by the root project only.
   - **Kotlin stdlib**: `plugintemplate-kotlin` declares the stdlib as `implementation`, so the
-    plugin embeds it and a published module gets it as a runtime dependency. Library modules
-    whose runtime already provides it can opt out with
-    `-Pplugintemplate.kotlin.stdlib=provided` (`compileOnly` + `testImplementation`, and
-    nothing in the POM). It is a build-wide Gradle property: Gradle only reads the root
-    `gradle.properties` (and the one in `GRADLE_USER_HOME`), so a `gradle.properties` placed in
-    a module is ignored and there is no per-module switch. Never use it for a standalone
-    module: consumers then fail with `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics`.
-    `plugintemplate-plugin` rejects the `provided` value, because the deployed plugin must
-    embed its runtime.
+    plugin embeds it and a published module gets it as a runtime dependency. There is no opt-out:
+    every module ends up inside the shaded JAR and Paper provides no Kotlin runtime, so
+    `checkShadedPluginJar` requires `kotlin/Unit.class` in that JAR. Without it the plugin dies
+    with `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics` on its first Kotlin class.
   - Kotlin is never autodetected: the language support comes from the plugin a module applies.
     `plugintemplate-java` and `plugintemplate-kotlin-tests` fail `check` when `src/main` contains a
     `.kt` file.

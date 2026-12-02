@@ -138,19 +138,10 @@ deployable plugin JAR is the shaded one copied to `build/repo/`.
 ### Kotlin stdlib
 
 Modules using the `plugintemplate-kotlin` convention declare the Kotlin stdlib as `implementation`.
-For the plugin itself that means the stdlib is embedded in the shaded JAR, which is required because
-Paper provides none. A module whose runtime already provides it can opt out with:
-
-```bash
-./gradlew build -Pplugintemplate.kotlin.stdlib=provided
-```
-
-The stdlib then becomes `compileOnly` + `testImplementation` and disappears from the published POM.
-The property applies to the whole build: Gradle only reads the root `gradle.properties` (and the
-one in `GRADLE_USER_HOME`), so a `gradle.properties` placed inside a module is ignored and there is
-no per-module switch. Do not use it for the plugin (the deployed plugin must embed its runtime, and
-`plugintemplate-plugin` rejects `provided`) or for a standalone module: consumers then fail with
-`NoClassDefFoundError: kotlin/jvm/internal/Intrinsics` unless they add the stdlib themselves.
+Every module ends up inside the shaded JAR and Paper provides no Kotlin runtime, so the stdlib is
+always embedded: `checkShadedPluginJar` fails the build when `kotlin/Unit.class` is missing from
+it. There is no `-provided` variant, because a plugin without its runtime dies with
+`NoClassDefFoundError: kotlin/jvm/internal/Intrinsics` on its first Kotlin class.
 
 ### Relocation
 

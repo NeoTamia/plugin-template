@@ -304,12 +304,10 @@ its own `plugins {}` block:
 The language support comes from the plugin, never from autodetection: `plugintemplate-java` and
 `plugintemplate-kotlin-tests` fail `check` when `src/main` contains a `.kt` file.
 
-The Kotlin stdlib is declared as `implementation` by `plugintemplate-kotlin`, so it is published
-as a runtime dependency and embedded in the plugin JAR. A library module whose runtime already
-provides it can opt out with `-Pplugintemplate.kotlin.stdlib=provided`, a build-wide Gradle
-property: Gradle only reads the root `gradle.properties`, so a `gradle.properties` placed in a
-module is ignored. `plugintemplate-plugin` rejects `provided`, since the deployed plugin must
-embed its runtime.
+The Kotlin stdlib is declared as `implementation` by `plugintemplate-kotlin`, so it is embedded in
+the plugin JAR and published as a runtime dependency for a module used on its own. There is no
+opt-out: every module ends up in the shaded JAR, and Paper provides no Kotlin runtime.
+`checkShadedPluginJar` fails the build when `kotlin/Unit.class` is missing from the JAR.
 
 #### Local JAR Repository
 
