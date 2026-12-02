@@ -365,24 +365,9 @@ explains the opt-in above. `./gradlew build` is never affected.
 ### Maintaining this template
 
 This template is itself a child of `kotlin-template`: the `template-sync` workflow pulls its parent
-into a pull request here. That pull request is **reviewed by hand**, because `sync.mjs` applies the
-strategies of the *source*: this repository's `.github/template-sync.yml` cannot filter what its
-parent sends, and the parent's config is shared with the libraries it generates, so it cannot
-exclude anything for this one child either.
-
-The parent is the build of the JVM libraries. This repository is the build of a Paper plugin, and
-three things never carry over:
-
-1. `buildSrc/src/main/kotlin/<slug>-kotlin-provided.gradle.kts`, `CheckNoKotlinRuntimeTask.kt` and
-   `KotlinRuntimeLeaks.kt`: there is no `-kotlin-provided` here. Every module ends up in the shaded
-   JAR and Paper provides no Kotlin runtime, so there is nothing to opt out of.
-2. `buildSrc/src/main/kotlin/*-kotlin.gradle.kts` also remains the parent's version unless merged by
-   hand: this template needs its own `plugintemplate-kotlin`, which embeds the runtime.
-3. `buildSrc/build.gradle.kts` must keep `implementation(libs.shadowGradlePlugin)`. A three-way
-   merge of the `dependencies { }` block drops it, and `plugintemplate-plugin` no longer compiles.
-
-Delete the first group, restore the second and third when the merge took the parent's side, then run
-`./gradlew spotlessApply clean build`.
+into a pull request here, and that pull request is reviewed by hand because `sync.mjs` applies the
+strategies of the source. The checklist of what survives the sync lives in
+[docs/maintaining.md](docs/maintaining.md).
 
 ### Migrating a generated project
 
