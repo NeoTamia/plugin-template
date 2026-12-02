@@ -78,6 +78,7 @@ spotless {
         // Cleanthat will refactor your code, but it may break your style: apply it before your formatter
         cleanthat()
         formatAnnotations()
+        palantirJavaFormat()
     }
 
     kotlin {
