@@ -39,7 +39,7 @@ concurrency:
 jobs:
   build-and-publish:
     name: Build and Publish
-    uses: NeoTamia/actions/.github/workflows/jvm-build-and-publish.yml@main
+    uses: NeoTamia/actions/.github/workflows/jvm-build-and-publish.yml@2bd963bedf9c664e455bb541162bd5ea7fa104a6 # main
     with:
       # Maven publication is disabled on purpose: nothing is published until a module opts in by
       # applying the `<prefix>-publish` plugin (the plugin JAR itself is a release artifact uploaded
