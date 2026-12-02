@@ -1,8 +1,10 @@
 // Template-specific values. Everything else in `buildSrc` is shared with the other NeoTamia
 // templates, so keep this file to literals and leave the convention scripts untouched.
 //
-// `TEMPLATE_GROUP` is also the plugin's own package: the project-setup workflow renames it (and
-// only it), so everything derived from it follows a generated project automatically.
+// The project-setup workflow rewrites every literal below: `TEMPLATE_GROUP` is the plugin's own
+// package, `TEMPLATE_NAME` and `TEMPLATE_DISPLAY_NAME` the archive and POM prefixes,
+// `TEMPLATE_TITLE` and `TEMPLATE_REPO` the description and the repository links. Anything derived
+// from them follows a generated project automatically.
 
 /** Archive base name, and prefix of every module archive. */
 const val TEMPLATE_NAME = "PluginTemplate"

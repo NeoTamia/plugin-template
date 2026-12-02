@@ -361,6 +361,31 @@ explains the opt-in above. `./gradlew build` is never affected.
     - Gradle properties: `neotamia<RepositoryName>Username` and `neotamia<RepositoryName>Password` (e.g., `neotamiaSnapshotsUsername`).
     - Environment variables: `MAVEN_USERNAME` and `MAVEN_PASSWORD`.
 
+### Migrating a generated project
+
+`template-sync` only updates the build logic: `modules/**`, `README.md` and `.github/**` are
+excluded, so a sync bump reaches a generated repository without the module scripts and without the
+CI. Three manual steps remain, in each generated plugin repository:
+
+1. Replace `id("<slug>-build")` with the convention that matches the module: `id("<slug>-kotlin")`
+   for a module with production Kotlin, `id("<slug>-java")` for a plain Java module, and
+   `id("<slug>-kotlin-tests")` if only its tests are Kotlin. Kotlin is never autodetected, and
+   every module ends up in the shaded JAR, so the stdlib is always embedded.
+2. Remove `extra["publish"] = true` from the modules that had it: the flag is no longer read.
+3. Decide what Maven publication means for this plugin. Your `.github/workflows/build.yml` was not
+   touched by the sync and still asks for a publication on every tag
+   (`publish: ${{ startsWith(github.ref, 'refs/tags/v') }}` in the old file). The new build logic
+   publishes nothing unless a module applies `id("<slug>-publish")`, so that tag build now fails
+   with `Cannot run publish: no module applies the <slug>-publish plugin`. That is deliberate: the
+   plugin JAR is a release artifact (`build/repo`), not a Maven artifact. Either
+   - apply `id("<slug>-publish")` to the modules that must be on Maven, and never to the root
+     project nor to `:modules`: the old setup published them as a `<packaging>pom</packaging>` with
+     a `-stripped.jar`, which the new logic refuses; or
+   - pass `publish: false` in `build.yml`, as the template now does, if nothing should be
+     published: the tag build then only builds and uploads the plugin JAR.
+
+Then run `./gradlew build` to confirm the project builds again.
+
 ### Testing
 
 If you add code you need to add tests! We’ve learned the hard way that code without tests is undependable.
