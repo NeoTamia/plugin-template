@@ -333,9 +333,10 @@ relocating `kotlin.*` breaks `@Metadata` and the reflection used by compiler-gen
 
 ### Publishing
 
-Publishing is opt-in and nothing is published by default. Without an opt-in, `./gradlew publish`
-would succeed while publishing nothing, so the build fails instead. To make a module publishable,
-apply `plugintemplate-publish` next to its language convention:
+Publishing is opt-in and nothing is published by default: with no opt-in there is no `publish`
+task at all, so Gradle fails on its own with `Task 'publish' not found`. The build only adds a
+message on top of that, explaining the convention. To make a module publishable, apply
+`plugintemplate-publish` next to its language convention:
 
 ```kotlin
 plugins {
@@ -370,7 +371,13 @@ CI. Three manual steps remain, in each generated plugin repository:
 1. Replace `id("<slug>-build")` with the convention that matches the module: `id("<slug>-kotlin")`
    for a module with production Kotlin, `id("<slug>-java")` for a plain Java module, and
    `id("<slug>-kotlin-tests")` if only its tests are Kotlin. Kotlin is never autodetected, and
-   every module ends up in the shaded JAR, so the stdlib is always embedded.
+   every module ends up in the shaded JAR, so the stdlib is always embedded. Two files are easy to
+   miss, both excluded from the sync:
+
+   - `modules/build.gradle.kts` applies the convention too. It is an empty aggregator, so it takes
+     `id("<slug>-java")`.
+   - the sync deletes `buildSrc/src/main/kotlin/<slug>-build.gradle.kts`, so the build fails with
+     `Unresolved reference '<slug>-build'` until the step above is done everywhere.
 2. Remove `extra["publish"] = true` from the modules that had it: the flag is no longer read.
 3. Decide what Maven publication means for this plugin. Your `.github/workflows/build.yml` was not
    touched by the sync and still asks for a publication on every tag
