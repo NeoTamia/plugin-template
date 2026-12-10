@@ -132,7 +132,31 @@ If you need to build the project, run:
 ./gradlew build
 ```
 
-The artifacts will be available in the `build/libs` and `modules/*/build/libs` directories.
+The artifacts will be available in the `build/libs` and `modules/*/build/libs` directories. The
+deployable plugin JAR is the shaded one copied to `build/repo/`.
+
+### Kotlin stdlib
+
+Modules using the `plugintemplate-kotlin` convention declare the Kotlin stdlib as `implementation`.
+Every module ends up inside the shaded JAR and Paper provides no Kotlin runtime, so the stdlib is
+always embedded: `checkShadedPluginJar` fails the build when `kotlin/Unit.class` is missing from
+it. There is no `-provided` variant, because a plugin without its runtime dies with
+`NoClassDefFoundError: kotlin/jvm/internal/Intrinsics` on its first Kotlin class.
+
+### Relocation
+
+Every library embedded in the plugin JAR is relocated into the plugin's own namespace, which is
+mandatory as soon as the plugin is loaded through a Bukkit `plugin.yml`: the server then resolves
+plugin classes through a shared lookup, so two plugins embedding different versions of one library
+collide. A `paper-plugin.yml` load gives each plugin its own class loader, but this template ships
+both descriptors and must stay correct with either. `checkShadedPluginJar` fails the build when the
+JAR contains an entry outside the expected packages.
+
+### Publishing
+
+Nothing is published by default: the plugin JAR is a release artifact uploaded from `build/repo`,
+not a Maven artifact. Apply `plugintemplate-publish` to the modules that must be, see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

@@ -288,32 +288,72 @@ If you want to build the project, clone the **main** or **dev** branch
 
 The artifacts will be available in the `build/libs` and `modules/*/build/libs` directories.
 
+#### Convention Plugins
+
+Build logic lives in `buildSrc` and is split per concern. Each project picks the plugins it needs in
+its own `plugins {}` block:
+
+| Plugin | Use it for |
+| --- | --- |
+| `plugintemplate-java` | A plain Java module. Also the shared base: coordinates, repositories, Paper API, test setup, `spotless`. |
+| `plugintemplate-kotlin` | A module with production Kotlin. Applies `kotlin("jvm")` before `plugintemplate-java` and declares the Kotlin stdlib as `implementation`. |
+| `plugintemplate-kotlin-tests` | A module whose tests are Kotlin and whose production code is Java. |
+| `plugintemplate-publish` | An opt-in Maven publication for that module. |
+| `plugintemplate-plugin` | The deployed plugin JAR (Shadow, relocation, `build/repo`). Root project only. |
+
+The language support comes from the plugin, never from autodetection: `plugintemplate-java` and
+`plugintemplate-kotlin-tests` fail `check` when `src/main` contains a `.kt` file.
+
+The Kotlin stdlib is declared as `implementation` by `plugintemplate-kotlin`, so it is embedded in
+the plugin JAR and published as a runtime dependency for a module used on its own. There is no
+opt-out: every module ends up in the shaded JAR, and Paper provides no Kotlin runtime.
+`checkShadedPluginJar` fails the build when `kotlin/Unit.class` is missing from the JAR.
+
 #### Local JAR Repository
 
-The project allows modules to opt-in to copying their built JARs to a common local repository (at the root `build/repo` directory).
-This is useful for testing modules in other projects locally or to export built artifacts without publishing them to a remote repository.
+`copyJars` copies the deployable plugin JAR (the shaded one produced by `shadowJar`, not the thin
+`-stripped` one) into the root `build/repo` directory, which is what the CI uploads. It is enabled
+for the root project only, since the library modules are not deployed on their own.
 
-To enable this for a module, add the following to its `build.gradle.kts`:
+#### Relocation
+
+`shadowJar` embeds every `implementation` dependency of the plugin. Each one must be relocated,
+otherwise two plugins shipping different versions of the same library clash on the server. The
+relocation list is explicit in `buildSrc/src/main/kotlin/plugintemplate-plugin.gradle.kts`, and the
+`checkShadedPluginJar` task fails the build when the JAR contains an entry outside the expected
+packages (or no `plugin.yml`), so a new dependency cannot be embedded silently:
 
 ```kotlin
-extra["localJarRepo"] = true
+relocate("com.example.lib", "re.neotamia.plugintemplate.libs.examplelib")
 ```
 
-When enabled, running `./gradlew build` will automatically copy the module's JAR to the root `build/repo` directory.
+`kotlin/` and the Paper API stay unrelocated on purpose: nothing on Paper provides the stdlib, and
+relocating `kotlin.*` breaks `@Metadata` and the reflection used by compiler-generated code
+(see `AGENTS.md`).
 
 ### Publishing
 
-The project supports publishing to a Maven repository. To enable publishing for a module, add the following to its `build.gradle.kts`:
+Publishing is opt-in and nothing is published by default: with no opt-in there is no `publish`
+task at all, so Gradle fails on its own with `Task 'publish' not found`. The build only adds a
+message on top of that, explaining the convention. To make a module publishable, apply
+`plugintemplate-publish` next to its language convention:
 
 ```kotlin
-extra["publish"] = true
+plugins {
+    id("plugintemplate-kotlin")   // or id("plugintemplate-java")
+    id("plugintemplate-publish")
+}
 ```
 
-When enabled, you can run the `publish` task:
+The plugin project and the `:modules` aggregator never apply it: the plugin JAR is a release
+artifact (published through `build/repo`), not a Maven artifact, and `:modules` is an empty JAR.
 
 ```bash
 ./gradlew publish -Drepository.name=snapshots
 ```
+
+Running a publish task while no module applies `plugintemplate-publish` fails with a message that
+explains the opt-in above. `./gradlew build` is never affected.
 
 #### Publishing Configuration
 
@@ -321,6 +361,44 @@ When enabled, you can run the `publish` task:
 - **Credentials**: The publishing task requires credentials for the `neotamia` repository. These can be provided via:
     - Gradle properties: `neotamia<RepositoryName>Username` and `neotamia<RepositoryName>Password` (e.g., `neotamiaSnapshotsUsername`).
     - Environment variables: `MAVEN_USERNAME` and `MAVEN_PASSWORD`.
+
+### Maintaining this template
+
+This template is itself a child of `kotlin-template`: the `template-sync` workflow pulls its parent
+into a pull request here, and that pull request is reviewed by hand because `sync.mjs` applies the
+strategies of the source. The checklist of what survives the sync lives in
+[docs/maintaining.md](docs/maintaining.md).
+
+### Migrating a generated project
+
+`template-sync` only updates the build logic: `modules/**`, `README.md` and `.github/**` are
+excluded, so a sync bump reaches a generated repository without the module scripts and without the
+CI. Three manual steps remain, in each generated plugin repository:
+
+1. Replace `id("<slug>-build")` with the convention that matches the module: `id("<slug>-kotlin")`
+   for a module with production Kotlin, `id("<slug>-java")` for a plain Java module, and
+   `id("<slug>-kotlin-tests")` if only its tests are Kotlin. Kotlin is never autodetected, and
+   every module ends up in the shaded JAR, so the stdlib is always embedded. Two files are easy to
+   miss, both excluded from the sync:
+
+   - `modules/build.gradle.kts` applies the convention too. It is an empty aggregator, so it takes
+     `id("<slug>-java")`.
+   - the sync deletes `buildSrc/src/main/kotlin/<slug>-build.gradle.kts`, so the build fails with
+     `Unresolved reference '<slug>-build'` until the step above is done everywhere.
+2. Remove `extra["publish"] = true` from the modules that had it: the flag is no longer read.
+3. Decide what Maven publication means for this plugin. Your `.github/workflows/build.yml` was not
+   touched by the sync and still asks for a publication on every tag
+   (`publish: ${{ startsWith(github.ref, 'refs/tags/v') }}` in the old file). The new build logic
+   publishes nothing unless a module applies `id("<slug>-publish")`, so that tag build now fails
+   with `Cannot run publish: no module applies the <slug>-publish plugin`. That is deliberate: the
+   plugin JAR is a release artifact (`build/repo`), not a Maven artifact. Either
+   - apply `id("<slug>-publish")` to the modules that must be on Maven, and never to the root
+     project nor to `:modules`: the old setup published them as a `<packaging>pom</packaging>` with
+     a `-stripped.jar`, which the new logic refuses; or
+   - pass `publish: false` in `build.yml`, as the template now does, if nothing should be
+     published: the tag build then only builds and uploads the plugin JAR.
+
+Then run `./gradlew build` to confirm the project builds again.
 
 ### Testing
 

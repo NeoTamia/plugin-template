@@ -1,5 +1,5 @@
 plugins {
-    id("plugintemplate-build")
+    id("plugintemplate-kotlin")
 }
 
 dependencies {

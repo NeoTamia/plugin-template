@@ -1,5 +1,5 @@
 plugins {
-    `plugintemplate-build`
+    `plugintemplate-java`
 }
 
 dependencies {
