@@ -3,9 +3,21 @@
 # https://docs.gradle.org/current/userguide/platforms.html#sub::toml-dependencies-format
 
 [versions]
+<<<<<<< dest
 kotlin = "2.3.21"
+=======
+kotlin = "2.4.21"
+>>>>>>> template
+<<<<<<< dest
 shadow = "9.4.2"
+=======
+shadow = "9.6.1"
+>>>>>>> template
+<<<<<<< dest
 spotless = "8.6.0"
+=======
+spotless = "8.12.0"
+>>>>>>> template
 paperweight = "2.0.0-beta.21"
 runPaper = "3.0.2"
 resourceFactory = "1.3.1"
@@ -13,6 +25,8 @@ resourceFactory = "1.3.1"
 # project librairies
 ntconfig = "0.1.1"
 papermc = "1.21.11-R0.1-SNAPSHOT"
+mavenPublish = "0.37.0"
+versionsChecker = "0.67.0"
 
 [libraries]
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -23,12 +37,13 @@ spotlessGradlePlugin = { module = "com.diffplug.spotless:spotless-plugin-gradle"
 ntConfigCore = { module = "re.neotamia.config:ntconfig-core", version.ref = "ntconfig" }
 ntConfigYaml = { module = "re.neotamia.config:ntconfig-yaml", version.ref = "ntconfig" }
 papermcApi = { module = "io.papermc.paper:paper-api", version.ref = "papermc" }
+mavenPublishGradlePlugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "mavenPublish" }
+versionCheckerGradlePlugin = { module = "io.github.ben-manes.versions:io.github.ben-manes.versions.gradle.plugin", version.ref = "versionsChecker" }
 
 [bundles]
 ntConfig = ["ntConfigCore", "ntConfigYaml"]
 
 [plugins]
-kotlin = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 paperweight = { id = "io.papermc.paperweight.userdev", version.ref = "paperweight" }
 runPaper = { id = "xyz.jpenilla.run-paper", version.ref = "runPaper" }
 resourceFactoryBukkit = { id = "xyz.jpenilla.resource-factory-bukkit-convention", version.ref = "resourceFactory" }
